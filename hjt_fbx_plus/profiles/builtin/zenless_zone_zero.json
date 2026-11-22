@@ -11,7 +11,10 @@
       {"target": "material", "pattern": "(?i)^MAT_.+_UI$", "weight": 3},
       {"target": "texture", "pattern": "(?i)_(Body|Hair|Face|Weapon|Eye)\\d*_[DNMA]$", "weight": 2},
       {"target": "mesh", "pattern": "(?i)HairShadow", "weight": 1},
-      {"target": "texture", "pattern": "(?i)^NPC_\\w+_\\d{3}_[DNMA]$", "weight": 3}
+      {"target": "texture", "pattern": "(?i)^NPC_\\w+_\\d{3}_[DNMA]$", "weight": 3},
+      {"target": "shader", "pattern": "(?i)^miHoYo/Character/Nap", "weight": 3},
+      {"target": "material", "pattern": "(?i)^MAT_[A-Za-z0-9]+_(Body|Hair|Face|Eye|Weapon|Cloth)(_\\w+)?$", "weight": 2},
+      {"target": "texture", "pattern": "(?i)^[A-Za-z0-9]+_[DNMA](_rgb)?$", "weight": 1}
     ]
   },
   "textures": {

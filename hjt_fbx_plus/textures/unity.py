@@ -66,10 +66,12 @@ def read_json_bytes(data):
 
 
 class UnityMaterial:
-    __slots__ = ("name", "shader", "textures", "floats", "colors", "keywords", "source", "kind")
+    __slots__ = ("name", "shader", "textures", "floats", "colors", "keywords", "source", "kind", "render_type", "base_alpha")
 
     def __init__(self):
         self.kind = "unity"
+        self.render_type = ""
+        self.base_alpha = ""
         self.name = ""
         self.shader = ""
         self.textures = {}  #unity slot -> {"name", "scale", "offset"}
@@ -86,6 +88,8 @@ class UnityMaterial:
         if not isinstance(props, dict):
             if isinstance(data.get("Textures"), dict):
                 return cls._from_ue(data, source)
+            if isinstance(data.get("textures"), list) and "shader" in data:
+                return cls._from_hjt(data, source)
             return None
         um = cls()
         um.source = source
@@ -169,6 +173,40 @@ class UnityMaterial:
         um.shader = str(data.get("Parent") or data.get("ParentMaterial") or "")
         return um
 
+    @classmethod
+    def _from_hjt(cls, data, source):
+        #hjtstudio.com material dump: every texture w its unity slot, a role guess n the file, plus
+        # the real shader, render type n what the base colour alpha means. best source we get
+        um = cls()
+        um.kind = "hjt"
+        um.source = source
+        um.name = str(data.get("name") or "")
+        um.shader = str(data.get("shader") or "")
+        um.render_type = str(data.get("renderType") or "")
+        um.base_alpha = str(data.get("baseAlpha") or "")
+        for t in data["textures"]:
+            if not isinstance(t, dict) or t.get("empty") or not t.get("name") or not t.get("slot"):
+                continue
+            if any(v["name"] == t["name"] for v in um.textures.values()):
+                continue  #_MatCapTex..._MatCapTex5 all point at the same image, one node is plenty
+            tiling = t.get("tiling") or (1.0, 1.0)
+            offset = t.get("offset") or (0.0, 0.0)
+            um.textures[str(t["slot"])] = {"name": str(t["name"]), "role": str(t.get("role") or ""),
+                                           "scale": (float(tiling[0]), float(tiling[1])),
+                                           "offset": (float(offset[0]), float(offset[1]))}
+        for k, v in (data.get("floats") or {}).items():
+            try:
+                um.floats[str(k)] = float(v)
+            except (TypeError, ValueError):
+                pass
+        for k, v in (data.get("colors") or {}).items():
+            c = _color(v)
+            if c is not None:
+                um.colors[str(k)] = c
+        kw = data.get("keywords") or []
+        um.keywords = set(str(k) for k in kw) if isinstance(kw, list) else set(str(kw).split())
+        return um
+
     def _ue_params(self):
         out = {"shader": self.shader}
         #EBlendMode: 0 opaque 1 masked 2 translucent 3 additive 4 modulate
@@ -196,6 +234,19 @@ class UnityMaterial:
     def params(self):
         if self.kind == "ue":
             return self._ue_params()
+        if self.kind == "hjt":
+            out = self._unity_params()
+            rt = self.render_type.lower()
+            if rt in ("opaque",):
+                out["blend"] = "OPAQUE"
+            elif rt in ("cutout", "transparentcutout", "alphatest"):
+                out["blend"] = "CLIP"
+            elif rt.startswith("transparent") or self.base_alpha.lower().startswith("opacity"):
+                out["blend"] = "BLEND"
+            return out
+        return self._unity_params()
+
+    def _unity_params(self):
         f = self.floats
         c = self.colors
         out = {"shader": self.shader}

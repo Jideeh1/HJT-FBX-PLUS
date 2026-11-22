@@ -38,6 +38,10 @@ Model preview (the active model):
 - Textures: **faithful** (linked in the FBX or listed in a material JSON), **inferred** (found by naming rules), **missing**.
 - Issues found while reading the file (e.g. in-between shapes, unsupported features, missing textures) and the first animation clips.
 
+### HJT Studio material JSON
+
+Downloads from hjtstudio.com come with one JSON per material (`materials/MAT_*.json`) listing the game shader, the render type and every texture with its shader slot and role. HJT FBX+ reads these as a faithful source: the shader name also identifies the game (e.g. `miHoYo/Character/Nap...` is Zenless Zone Zero), opaque materials ignore the base color's alpha, and transparent ones use it. When the game profile knows a slot better than the role label (ZZZ's `_LightTex` holds the normal map), the profile wins.
+
 ### OBJ files
 
 `.obj` files import like FBX, loose or from an archive, with Blender's built-in OBJ importer. The up axis is detected from the geometry: a model whose feet sit on Z = 0 is imported Z-up without conversion, everything else as standard Y-up. Textures linked in a `.mtl` file are used as they are. Without a `.mtl`, the model gets one material named after the file (without `_LOD0`) and textures are matched by name, including numbered colour variants: for `Dog_Body_001.obj`, the `Dog_Body_001_001_*` maps build the material and `Dog_Body_001_002_D`, `_003_D`... are added as unconnected image nodes ready to swap in.

@@ -95,7 +95,7 @@ OPTIONS = {
     "secondary_bone_axis": {"type": "enum", "default": "X", "items": AXES, "label": "Secondary Bone Axis",
                             "description": "FBX axis used for bone roll (Python importer only)"},
     "align_chains": {"type": "enum", "default": "PROFILE", "label": "Align Bone Chains", "items": [
-        ("PROFILE", "From Profile", "Align chains when the game profile asks for it (all built-in game profiles do) and always for .uemodel"),
+        ("PROFILE", "From Profile", "Align chains when the game profile asks for it (all built-in game profiles do), always for .uemodel, and on any rig where most chains are broken"),
         ("ON", "On", "Point every bone at the next bone of its chain; animation is re-expressed so nothing moves"),
         ("OFF", "Off", "Keep the importer's bone directions")],
         "description": "Fix bone chains from game rips: tails point at the next joint, rolls kept, mesh and animation unchanged"},

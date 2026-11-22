@@ -2,6 +2,16 @@
 
 All notable changes to HJT FBX+ are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-11-22
+
+### Added
+- Reads the hjtstudio.com material JSON format (shader, render type, texture slots and roles, base alpha meaning) as a faithful material source.
+- Game detection also uses the shader name from the material JSONs; ZZZ is detected from `miHoYo/Character/Nap...` shaders and from `MAT_<Name>_Body` materials with `<Name>_D/_N/_M/_A` textures.
+
+### Fixed
+- ZZZ NPCs such as Tin Master were detected as Generic, so their bone chains were left pointing sideways. *Align Bone Chains: From Profile* now also aligns any rig where most chains are broken, whatever the profile.
+- The same texture is no longer added twice to a material when the material JSON and the name rules both find it.
+
 ## [1.5.0] - 2026-11-16
 
 ### Added

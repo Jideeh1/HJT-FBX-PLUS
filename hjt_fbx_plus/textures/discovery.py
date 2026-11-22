@@ -91,6 +91,11 @@ class MaterialPlan:
 
 
 _TOKEN_JUNK = {"mi", "m", "t", "mat", "d", "n"}
+#hjtstudio json roles, only used when the profile doesnt know the slot itself (its role guesses r
+# generic: zzz _LightTex is labelled Lightmap but holds the normal map, the zzz profile knows better)
+_HJT_ROLES = {"BaseColor": "base_color", "Normal": "normal", "Lightmap": "lightmap", "Mask": "mask",
+              "Emission": "emission", "Ramp": "ramp", "MatCap": "matcap", "FaceMap": "face_map",
+              "Metallic": "metallic", "Roughness": "roughness", "Opacity": "opacity", "AO": "ao"}
 
 
 def _tokens(name):
@@ -138,6 +143,14 @@ class _Planner:
     #helpers
     def _add(self, plan, a, prefer_new=False):
         #one primary assignment per slot. aux slots can stack (diff unity slots)
+        if a.tex is not None and SLOTS.get(a.slot, {}).get("aux"):
+            #same image already on this material (json said _OtherDataTex, name rules say _M): one node
+            for i, old in enumerate(plan.assignments):
+                if old.tex is not None and old.tex.identity() == a.tex.identity() and \
+                        (old.slot == a.slot or a.slot == "aux" or old.slot == "aux"):
+                    if old.slot == "aux" and a.slot != "aux" or (a.faithful and not old.faithful and old.slot == a.slot):
+                        plan.assignments[i] = a  #a real slot name beats "aux" for the same image
+                    return
         for i, old in enumerate(plan.assignments):
             if old.slot != a.slot:
                 continue
@@ -322,6 +335,8 @@ class _Planner:
                 # unknown params only stay when the filename says what they r
                 if um.kind == "ue" and _UE_PLACEHOLDER.search(info["name"]):
                     continue
+                if um.kind == "hjt" and slot == "aux":
+                    slot = _HJT_ROLES.get(info.get("role", ""), "aux")
                 if um.kind == "ue" and slot == "aux":
                     slot, _base = classify_name(info["name"].lower(), self.rules)
                     if not slot or SLOTS.get(slot, {}).get("aux") and slot not in ("lightmap", "ramp", "face_map", "matcap", "mask"):

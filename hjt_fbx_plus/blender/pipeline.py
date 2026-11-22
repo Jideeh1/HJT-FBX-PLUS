@@ -30,6 +30,7 @@ from ..textures.discovery import plan_materials, required_entries
 from ..textures.imageinfo import probe_file
 from ..textures.index import TexEntry, TextureIndex
 from ..textures.slots import SLOTS
+from ..textures.unity import UnityMaterial, read_json_bytes
 from ..uemodel import ALL_PARTS, is_uemodel, read_uemodel, summarize as ue_summarize
 from .. import objfmt
 
@@ -292,8 +293,16 @@ def prepare_job(task, source, opts, services, engine_avail):
     embedded = _extract_embedded(doc, services.cache, source, prep) if doc is not None else {}
     #profile
     nearby = [e.name for e in tidx.images if e.dir_l.startswith(prep.base_dir.lower())][:400]
+
+    def read_json(e):
+        if e.archive_entry is not None:
+            return services.read_entry(reader, e.archive_entry, cancel, prep.extracted)
+        with open(e.abspath, "rb") as fh:
+            return fh.read()
+
     if opts.get("profile", "AUTO") == "AUTO":
-        pid, scores, _hits = detect_profile(services.registry, prep.summary, nearby, (), source.member or source.path)
+        shaders = _json_shaders(prep.summary, tidx, prep.base_dir, read_json)
+        pid, scores, _hits = detect_profile(services.registry, prep.summary, nearby, shaders, source.member or source.path)
         prep.profile_scores = scores
     else:
         pid = opts["profile"]
@@ -302,12 +311,6 @@ def prepare_job(task, source, opts, services, engine_avail):
     tex_opts["use_material_json"] = tex_opts.get("use_material_json", True) and opts.get("use_material_json", True)
     tex_opts["use_fbx_references"] = tex_opts.get("use_fbx_references", True) and opts.get("use_fbx_references", True)
     tex_opts["name_matching"] = tex_opts.get("name_matching", True) and opts.get("name_matching", True)
-
-    def read_json(e):
-        if e.archive_entry is not None:
-            return services.read_entry(reader, e.archive_entry, cancel, prep.extracted)
-        with open(e.abspath, "rb") as fh:
-            return fh.read()
 
     prep.plans = plan_materials(prep.summary, tidx, prep.profile, prep.base_dir, embedded, read_json)
     needed = required_entries(prep.plans)
@@ -406,6 +409,23 @@ def prefetch(task, services, path, password, members, plans=()):
             task.set_progress(done / max(1, total), "Reading %d files from %s" % (len(want), os.path.basename(path)))
     got = services.cache.materialize(reader, list(want.values()), progress=prog, cancel=cancel)
     return list(got.values())
+
+
+def _json_shaders(summary, tidx, base_dir, read_json, limit=8):
+    #the shader name in the material json is the most honest "which game is this" there is
+    # (miHoYo/Character/Nap... = zzz). a few materials r enough, its only for detection
+    out = []
+    for m in (summary.get("materials") or [])[:limit]:
+        je = tidx.json_for_material(re.sub(r"\.\d{3,}$", "", m.get("name", "")), base_dir)
+        if je is None:
+            continue
+        try:
+            um = UnityMaterial.from_json(read_json_bytes(read_json(je)), je.path)
+        except Exception:  # noqa: BLE001
+            continue
+        if um is not None and um.shader and um.shader not in out:
+            out.append(um.shader)
+    return tuple(out)
 
 
 def _safe(name):
@@ -738,8 +758,16 @@ def finish_job(context, prep, res, opts, diag, image_cache, cache_root=""):
     aligned_arms = set()
     al = opts.get("align_chains", "PROFILE")
     #raw ue axes point every bone sideways no matter the game, so From Profile always aligns those
-    if al == "ON" or (al == "PROFILE" and (corrections.get("align_bone_chains", False) or prep.ue_parts is not None)):
+    by_profile = al == "ON" or (al == "PROFILE" and (corrections.get("align_bone_chains", False) or prep.ue_parts is not None))
+    if al != "OFF":
         for arm in arms:
+            if not by_profile:
+                #profile doesnt ask, but a rig where most chains point nowhere is broken in any game.
+                # unknown games n npc rips (zzz tin master: 0 of 45 chains) still get fixed
+                good, total = chains.chain_health(arm)
+                if total < 8 or good >= 0.5 * total:
+                    continue
+                diag.info("'%s': only %d of %d bone chains pointed at their next bone, so they were aligned." % (arm.name, good, total), model)
             try:
                 r = chains.align_chains(arm, meshes)
                 aligned_arms.add(arm)
