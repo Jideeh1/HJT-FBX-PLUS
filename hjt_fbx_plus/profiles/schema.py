@@ -88,7 +88,7 @@ DEFAULT_PROFILE = {
 
 #import keys a profile may override (scene settings with the same names)
 IMPORT_KEYS = {
-    "engine": str, "global_scale": float, "use_custom_normals": bool, "colors_type": str, "use_anim": bool,
+    "engine": str, "environment_mode": str, "global_scale": float, "use_custom_normals": bool, "colors_type": str, "use_anim": bool,
     "anim_offset": float, "ignore_leaf_bones": bool, "force_connect_children": bool,
     "automatic_bone_orientation": bool, "primary_bone_axis": str, "secondary_bone_axis": str,
     "use_prepost_rot": bool, "use_custom_props": bool, "use_subsurf": bool, "keep_tangents": bool,

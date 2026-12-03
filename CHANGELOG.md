@@ -2,6 +2,22 @@
 
 All notable changes to HJT FBX+ are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-11-27
+
+### Added
+- **Large scenes** (*Advanced Settings › Engine & Presets › Large Scenes*, Auto by default): environments and maps are split into chunks before import (lower peak memory, a progress step per chunk, and Esc cancels between chunks without leaving half a scene behind). Shared materials and parent empties are merged back after import, so the result is identical to a one-piece import. Files without a rig that have 300+ meshes, 1.5M+ vertices or 150+ MB count as environments. Skinned or animated files are never split.
+- While an environment imports, its collection stays hidden in the viewport until materials are built, so all the work is done on the CPU and the GPU draws the scene once at the end.
+- **More from HJT Studio** in the sidebar: links to [hjtstudio.com](https://hjtstudio.com/) for models and to [HJT_Shaders](https://github.com/GladiusTyrfing/HJT_Shaders), the sister add-on with game-accurate toon shaders (it shows as installed when it is). A Discord button sits in the panel header.
+
+### Changed
+- The sidebar is laid out like HJT_Shaders: *Selected*, *Game profiles* and *Import diagnostics* are sub-panels of the main panel, and a new *Addon* sub-panel (closed by default) holds the version, update check, Discord, website and GitHub links and the log folder.
+- *Align Bone Chains* points face bones (brows, lids, lips, eyes, jaw, cheeks, teeth, tongue) straight at the front view, rolled with Z up, instead of copying the head's sideways axis. Hair, ears and other accessories under the head keep following their chains. Animation is re-expressed as before, so nothing moves.
+
+### Fixed
+- Extra UV maps were missing on some Zenless Zone Zero models (Robin's ZZZ skin, Storyteller): their exporter stores UV2/UV3 as "specular" and "normal map" UV layers, which Blender's importers skip. They are now imported as normal UV maps (UV0, UV2, UV3), with both engines.
+- After *Center Origin*, bones (Arknights: Endfield rigs, for example) were drawn lying on the floor until the model was moved or edit mode was toggled. The armature is now refreshed right away.
+- Building materials on scenes with thousands of objects no longer scans every object once per material.
+
 ## [1.6.0] - 2026-11-22
 
 ### Added

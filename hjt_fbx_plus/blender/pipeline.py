@@ -24,7 +24,8 @@ from ..core.log import log
 from ..fbx.document import PREPARE_LAZY_NODES, FbxDocument
 from ..fbx.elements import FbxBlob, decode_name
 from ..fbx.inspect import inspect_document
-from ..fbx.prepare import PrepareOptions, prepare_document, uid_key
+from ..fbx.prepare import UID_PROP, PrepareOptions, prepare_document, uid_key
+from ..fbx import split as fbx_split
 from ..profiles.detect import detect as detect_profile
 from ..textures.discovery import plan_materials, required_entries
 from ..textures.imageinfo import probe_file
@@ -173,6 +174,9 @@ class JobPrep:
         self.fatal = ""
         self.ue_parts = None  #[(label, UEModel)] when the source is .uemodel
         self.obj = None       #{"path", "info"} when the source is .obj
+        self.environment = False
+        self.chunk_paths = []
+        self.chunk_state = None
 
     def close(self):
         if self.doc is not None:
@@ -365,15 +369,54 @@ def prepare_job(task, source, opts, services, engine_avail):
         out = os.path.join(out_dir, "%s_%s.fbx" % (_safe(source.label)[:40], h))
         po = PrepareOptions(inject_uids=True, sanitize=True, split_inbetweens=opts.get("split_inbetweens", True),
                             strip_user_props=not opts.get("use_custom_props", True))
-        prep.prep_result = prepare_document(doc, out, po)
-        prep.prepared_path = out
-        prep.extracted.append(out)
+        prep.environment = is_environment(opts, prep.summary, prep.local_fbx)
+        chunks = []
+        if prep.environment:
+            ok, why = fbx_split.chunkable(doc)
+            if ok:
+                chunks = fbx_split.plan_chunks(doc)
+            elif opts.get("environment_mode", "AUTO") == "ON":
+                prep.notes.append("Large scene: imported in one piece (%s cannot be split safely)." % why)
+        if len(chunks) > 1:
+            step(0.9, "Splitting into %d chunks" % len(chunks))
+            prep.prep_result = prepare_document(doc, None, po)
+            stem = out[:-4]
+            paths = ["%s_part%03d.fbx" % (stem, i + 1) for i in range(len(chunks))]
+            if not fbx_split.write_chunks(doc, chunks, paths, prep.prep_result.version, cancel):
+                raise Cancelled("cancelled")
+            prep.chunk_paths = paths
+            prep.prepared_path = paths[0]
+            prep.extracted.extend(paths)
+            prep.notes.append("Large scene: imported in %d chunks to keep memory down and Blender responsive." % len(paths))
+        else:
+            prep.prep_result = prepare_document(doc, out, po)
+            prep.prepared_path = out
+            prep.extracted.append(out)
     prep.timings["prepare"] = time.monotonic() - t4
     step(1.0, "Ready")
     return prep
 
 
 JSON_PREFETCH_LIMIT = 32 * 1024 * 1024
+ENV_MESHES = 300
+ENV_VERTICES = 1_500_000
+ENV_BYTES = 150 * 1024 * 1024
+
+
+def is_environment(opts, summary, path):
+    #maps, stages, cities. a character w a 2M vert mesh is still a character, so rigs dont count
+    mode = opts.get("environment_mode", "AUTO")
+    if mode != "AUTO":
+        return mode == "ON"
+    counts = summary.get("counts", {})
+    if counts.get("skins") or counts.get("bones"):
+        return False
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        size = 0
+    verts = (summary.get("geometry") or {}).get("vertices", 0) or 0
+    return counts.get("meshes", 0) >= ENV_MESHES or verts >= ENV_VERTICES or size >= ENV_BYTES
 
 
 def prefetch(task, services, path, password, members, plans=()):
@@ -468,6 +511,167 @@ class ImportResult:
         self.engine = None
         self.ok = False
         self.error = ""
+        self.pending = False  #chunked import: call import_job again for the next chunk
+        self.chunk = (0, 0)
+
+
+def _hide_while_building(context, prep, coll, opts):
+    #new stuff stays out of the viewport until finish_job is done. otherwise every timer tick
+    # uploads a few million verts to the gpu n then compiles shaders for half built materials.
+    #the import work is all cpu anyway, gpu only gets it once at the very end
+    if coll is None or opts.get("organize", "MODEL") == "NONE":
+        return
+    st = prep.chunk_state if prep.chunk_state is not None else {}
+    if st.get("lc"):
+        return
+    lc = compat.find_layer_collection(context.view_layer.layer_collection, coll)
+    if lc is not None and not lc.hide_viewport:
+        lc.hide_viewport = True
+        st["lc"] = coll.name
+        prep.chunk_state = st
+
+
+def reveal(context, prep):
+    name = (prep.chunk_state or {}).pop("lc", None)
+    coll = bpy.data.collections.get(name) if name else None
+    if coll is None:
+        return
+    lc = compat.find_layer_collection(context.view_layer.layer_collection, coll)
+    if lc is not None:
+        lc.hide_viewport = False
+
+
+def _merge_materials(new):
+    #chunks each made their own copy of a shared material. same uid stamp = same material
+    seen = {}
+    gone = []
+    for ma in new.get("materials", []):
+        uid = ma.get(UID_PROP)
+        if uid is None:
+            continue
+        first = seen.get(uid)
+        if first is None:
+            seen[uid] = ma
+            continue
+        ma.user_remap(first)
+        gone.append(ma)
+    for ma in gone:
+        bpy.data.materials.remove(ma)
+    if gone:
+        keep = [m for m in new.get("materials", []) if all(m is not g for g in gone)]
+        new["materials"] = keep
+    return len(gone)
+
+
+def _fold_ghosts(new):
+    #parents copied into several chunks -> one object again. the real one is the copy that has
+    # data (the ghost came w/o its mesh), else they r identical empties n the first one wins
+    by_uid = {}
+    for ob in new.get("objects", []):
+        uid = ob.get(UID_PROP)
+        if uid is not None:
+            by_uid.setdefault(uid, []).append(ob)
+    gone = []
+    for obs in by_uid.values():
+        if len(obs) < 2:
+            continue
+        keep = next((o for o in obs if o.data is not None), obs[0])
+        for g in obs:
+            if g is keep:
+                continue
+            for c in list(g.children):
+                mw = c.matrix_world.copy()
+                c.parent = keep
+                c.matrix_world = mw
+            gone.append(g)
+    for g in gone:
+        bpy.data.objects.remove(g)
+    if gone:
+        new["objects"] = [o for o in new.get("objects", []) if all(o is not g for g in gone)]
+    return len(gone)
+
+
+def _import_chunk(context, prep, opts, diag):
+    st = prep.chunk_state if prep.chunk_state and "res" in prep.chunk_state else None
+    model = prep.source.label
+    if st is None:
+        eng = engines.ENGINES.get(prep.engine_id)
+        res = ImportResult()
+        if eng is None:
+            res.error = "no FBX importer available"
+            return res
+        res.engine = eng
+        settings = resolve_settings(opts, prep.profile)
+        settings["use_custom_props"] = True
+        settings["use_image_search"] = False
+        settings["mtl_name_collision_mode"] = "MAKE_UNIQUE"
+        settings["validate_meshes"] = True
+        kwargs, ignored = eng.build_kwargs(settings)
+        if ignored:
+            diag.info("%s ignores: %s" % (eng.label, ", ".join(sorted(ignored))), model)
+        compat.ensure_object_mode(context)
+        res.collection = _target_collection(context, prep, opts)
+        st = dict(prep.chunk_state or {}, res=res, kwargs=kwargs, i=0, before=map_mod.snapshot(), t=0.0)
+        prep.chunk_state = st
+        _hide_while_building(context, prep, res.collection, opts)
+    res = st["res"]
+    i = st["i"]
+    n = len(prep.chunk_paths)
+    path = prep.chunk_paths[i]
+    prev_active = context.view_layer.active_layer_collection
+    compat.set_active_collection(context, res.collection)
+    t = time.monotonic()
+    try:
+        ret = res.engine.run(path, st["kwargs"])
+    except RuntimeError as exc:
+        res.error = str(exc).strip().splitlines()[-1] if str(exc).strip() else "import failed"
+        ret = {"CANCELLED"}
+    finally:
+        try:
+            context.view_layer.active_layer_collection = prev_active
+        except Exception:  # noqa: BLE001
+            pass
+    st["t"] += time.monotonic() - t
+    prep.timings["import"] = st["t"]
+    try:
+        os.remove(path)  #big scenes eat disk too n this chunk is done
+    except OSError:
+        pass
+    if "FINISHED" not in ret:
+        res.error = "chunk %d/%d: %s" % (i + 1, n, res.error or "%s could not import it" % res.engine.label)
+        abort_import(context, prep)
+        return res
+    st["i"] = i + 1
+    res.chunk = (i + 1, n)
+    if i + 1 < n:
+        res.pending = True
+        return res
+    res.pending = False
+    res.new = map_mod.diff(st["before"])
+    _fold_ghosts(res.new)
+    merged = _merge_materials(res.new)
+    if merged:
+        diag.info("Merged %d material copies shared between chunks." % merged, model)
+    res.mapping = map_mod.build(res.new)
+    res.ok = True
+    return res
+
+
+def abort_import(context, prep):
+    #esc or a failed chunk mid way: nothing half imported stays in the scene
+    st = prep.chunk_state or {}
+    res = st.get("res")
+    if res is None:
+        return
+    res.pending = False
+    _discard(map_mod.diff(st["before"]))
+    coll = res.collection
+    reveal(context, prep)
+    try:
+        if coll is not None and not coll.objects and not coll.children and coll.get("hjt_archive") is None:
+            bpy.data.collections.remove(coll)
+    except ReferenceError:
+        pass
 
 
 def _target_collection(context, prep, opts):
@@ -576,6 +780,8 @@ def _import_obj(context, prep, opts, diag, res):
 
 
 def import_job(context, prep, opts, diag):
+    if prep.chunk_paths:
+        return _import_chunk(context, prep, opts, diag)
     res = ImportResult()
     if prep.obj is not None:
         return _import_obj(context, prep, opts, diag, res)
@@ -621,6 +827,8 @@ def import_job(context, prep, opts, diag):
         if coll is not None and opts.get("organize", "MODEL") != "NONE" and not coll.objects and not coll.children:
             bpy.data.collections.remove(coll)
         return res
+    if prep.environment:
+        _hide_while_building(context, prep, coll, opts)
     res.mapping = map_mod.build(res.new)
     if not res.mapping.exact:
         res.mapping = map_mod.build_by_name(res.new, prep.summary, prep.doc)
@@ -661,6 +869,14 @@ def finish_job(context, prep, res, opts, diag, image_cache, cache_root=""):
     #materials
     mode_override = opts.get("material_mode", "PROFILE")
     template_mat = opts.get("template_material", "")
+    #material -> first mesh using it, built once. scanning every object per material is nothing on a
+    # character n a whole minute on a map w 3k objects n 800 materials
+    users = {}
+    for ob in mp.objects.values():
+        if ob.type == "MESH":
+            for sl in ob.material_slots:
+                if sl.material is not None:
+                    users.setdefault(sl.material.name, ob)
     for plan in prep.plans:
         mat = mp.materials.get(plan.uid)
         if mat is None:
@@ -692,12 +908,11 @@ def finish_job(context, prep, res, opts, diag, image_cache, cache_root=""):
             ours.append(img)
             info[img.name] = prep.image_info.get(a.tex.key, {})
         color_attr = ""
-        for ob in mp.objects.values():
-            if ob.type == "MESH" and any(sl.material == mat for sl in ob.material_slots):
-                attrs = getattr(ob.data, "color_attributes", None)
-                if attrs is not None and len(attrs):
-                    color_attr = attrs[0].name
-                break
+        ob = users.get(mat.name)
+        if ob is not None:
+            attrs = getattr(ob.data, "color_attributes", None)
+            if attrs is not None and len(attrs):
+                color_attr = attrs[0].name
         notes = []
         ctx = materials._Ctx(loaded, settings, plan, color_attr, info, profile.id, notes)
         try:
@@ -771,8 +986,8 @@ def finish_job(context, prep, res, opts, diag, image_cache, cache_root=""):
             try:
                 r = chains.align_chains(arm, meshes)
                 aligned_arms.add(arm)
-                diag.info("Aligned bone chains on '%s': %d bones point at their chain, %d forks/leaves kept straight%s." % (
-                    arm.name, r["aligned"], r["straight"], (", %d animation keys re-expressed" % r["keys"]) if r["keys"] else ""), model)
+                diag.info("Aligned bone chains on '%s': %d bones point at their chain, %d face bones face front, %d forks/leaves kept straight%s." % (
+                    arm.name, r["aligned"], r["face"], r["straight"], (", %d animation keys re-expressed" % r["keys"]) if r["keys"] else ""), model)
             except RuntimeError as exc:
                 diag.warning("Bone chain alignment skipped on '%s': %s" % (arm.name, exc), model)
     fit = opts.get("fit_bones", "PROFILE")
@@ -828,6 +1043,7 @@ def finish_job(context, prep, res, opts, diag, image_cache, cache_root=""):
                         "creator": hdr.get("creator", ""), "unit_scale": float(prep.summary.get("global_settings", {}).get("UnitScaleFactor", 1.0) or 1.0)}
     report["removed_importer_images"] = removed
     report["stats"] = _stats(res.new)
+    reveal(context, prep)
     return report
 
 

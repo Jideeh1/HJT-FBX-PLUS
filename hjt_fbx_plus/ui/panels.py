@@ -2,10 +2,10 @@
 # HJT FBX+ - Advanced FBX & Game Asset Importer
 # Copyright (C) 2026 HJT Studio
 
-#3d view sidebar, tab "HJT FBX+"
+#3d view sidebar, tab "HJT FBX+". laid out like HJT_Shaders (same studio, same family):
 #  HJT FBX+    big import button (fbx or 1 model from a zip/7z/rar), live progress, update banner, options
-#  Selected    changes w whatever u clicked: armature -> chain health + fix, mesh -> material tools
-#  Game Profiles / Diagnostics
+#    Selected    changes w whatever u clicked: armature -> chain health + fix, mesh -> material tools
+#    Game profiles / Import diagnostics / Addon (updates + links), all tucked under the main panel
 #
 #5.2 goodies used when they exist: layout.panel() fold-outs w header toggles, progress RING, LINE
 # separators. older blenders get plain boxes. draw code reads cached state only, NEVER scans or
@@ -18,6 +18,7 @@ import bpy
 from .. import state
 from ..blender import chains, compat, origin, updater
 from ..blender.materials import META_PROP
+from . import brand
 from . import prefs as prefs_mod
 
 CATEGORY = "HJT FBX+"
@@ -150,6 +151,7 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
             row.label(text="restart", icon="FILE_REFRESH")
         else:
             row.label(text=state.addon_version())
+        brand.discord_button(row, emboss=False)
 
     def draw(self, context):
         layout = self.layout
@@ -196,11 +198,10 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
 
         _line(layout)
         self._options(context, layout, s)
-        _line(layout)
-        layout.operator("wm.url_open", text="Get More Models at hjtstudio.com", icon="URL").url = "https://hjtstudio.com"
+        brand.draw_promo(layout)
 
     def _options(self, context, layout, s):
-        body, _ = _section(layout, "mats", "Materials & Textures", "MATERIAL", chip=_enum_name(s, "material_mode"))
+        body, _ = _section(layout, "mats", "Materials & textures", "MATERIAL", chip=_enum_name(s, "material_mode"))
         if body:
             c = _split(body)
             c.prop(s, "material_mode")
@@ -266,7 +267,7 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
             c = _split(body)
             c.prop(s, "anim_offset")
 
-        body, _ = _section(layout, "geo", "Geometry & Data", "MESH_DATA")
+        body, _ = _section(layout, "geo", "Geometry & data", "MESH_DATA")
         if body:
             c = _split(body)
             c.prop(s, "global_scale")
@@ -289,13 +290,13 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
                 w.alert = True
                 w.label(text="Forward and Up can't use the same axis", icon="ERROR")
 
-        body, _ = _section(layout, "org", "Scene Organization", "OUTLINER_COLLECTION")
+        body, _ = _section(layout, "org", "Scene organization", "OUTLINER_COLLECTION")
         if body:
             c = _split(body)
             for k in ("organize", "group_by_category", "handle_lods", "handle_collision", "tag_metadata"):
                 c.prop(s, k)
 
-        body, _ = _section(layout, "engine", "Engine & Presets", "PREFERENCES", chip=_enum_name(s, "engine"))
+        body, _ = _section(layout, "engine", "Engine & presets", "PREFERENCES", chip=_enum_name(s, "engine"))
         if body:
             r = body.row(align=True)
             r.menu("HJTFBX_MT_presets", text="Presets", icon="PRESET")
@@ -303,6 +304,7 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
             r.operator("hjt_fbx_plus.preset_add", text="", icon="REMOVE").remove_active = True
             c = _split(body)
             c.prop(s, "engine")
+            c.prop(s, "environment_mode")
             c.prop(s, "apply_profile_import")
             if s.engine == "CPP" and bpy.app.version < (4, 5, 0):
                 w = c.row()
@@ -345,6 +347,7 @@ def _draw_last_result(layout, st, wm):
 
 class HJTFBX_PT_selected(_Base, bpy.types.Panel):
     bl_label = "Selected"
+    bl_parent_id = "HJTFBX_PT_main"
     bl_order = 1
 
     @classmethod
@@ -416,7 +419,8 @@ class HJTFBX_PT_selected(_Base, bpy.types.Panel):
 
 
 class HJTFBX_PT_profiles(_Base, bpy.types.Panel):
-    bl_label = "Game Profiles"
+    bl_label = "Game profiles"
+    bl_parent_id = "HJTFBX_PT_main"
     bl_order = 2
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -452,7 +456,7 @@ class HJTFBX_PT_profiles(_Base, bpy.types.Panel):
 
 
 class HJTFBX_PT_profile_editor(_Base, bpy.types.Panel):
-    bl_label = "Profile Editor"
+    bl_label = "Profile editor"
     bl_parent_id = "HJTFBX_PT_profiles"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -519,7 +523,8 @@ def _list(layout, ul, data, prop):
 
 
 class HJTFBX_PT_diagnostics(_Base, bpy.types.Panel):
-    bl_label = "Import Diagnostics"
+    bl_label = "Import diagnostics"
+    bl_parent_id = "HJTFBX_PT_main"
     bl_order = 3
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -563,4 +568,21 @@ class HJTFBX_PT_diagnostics(_Base, bpy.types.Panel):
         layout.operator("hjt_fbx_plus.open_folder", text="Open Log Folder", icon="FILE_FOLDER").which = "LOGS"
 
 
-CLASSES = (HJTFBX_PT_main, HJTFBX_PT_selected, HJTFBX_PT_profiles, HJTFBX_PT_profile_editor, HJTFBX_PT_diagnostics)
+class HJTFBX_PT_addon(_Base, bpy.types.Panel):
+    bl_label = "Addon"
+    bl_parent_id = "HJTFBX_PT_main"
+    bl_order = 9
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw_header(self, context):
+        self.layout.label(text="", icon="PACKAGE")
+
+    def draw(self, context):
+        layout = self.layout
+        prefs_mod.draw_update_block(layout, updater, full=True)
+        _line(layout)
+        brand.draw_links(layout)
+
+
+CLASSES = (HJTFBX_PT_main, HJTFBX_PT_selected, HJTFBX_PT_profiles, HJTFBX_PT_profile_editor, HJTFBX_PT_diagnostics,
+           HJTFBX_PT_addon)

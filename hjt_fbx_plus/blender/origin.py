@@ -150,5 +150,10 @@ def center_character(arm, diag=None, model=""):
             o.data.update()
         else:
             o.matrix_world = keep[o]
+    #data.transform moves the rest bones but the cached pose still thinks its lying on the floor
+    # until sth tags the armature (move it, tab in n out). endfield rigs skip the chain pass so
+    #nothing ever did lol
+    arm.data.update_tag()
+    arm.update_tag(refresh={"OBJECT", "DATA"})
     bpy.context.view_layer.update()
     return {"moved": (target - old.translation).length, "scale": scale[0], "keys": keys, "meshes": len(meshes)}

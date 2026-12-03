@@ -43,6 +43,11 @@ FAR_SHARE = 0.45      #child further than ~half the rig away isnt a chain, its a
 AHEAD_SHARE = 0.25     #n it has to be a real branch, not 1 lonely ear bone
 ON_AXIS = 0.985        #~10 deg. engines park the next joint right on the bone axis (ue X, max/bip X)
 SNAP_AXIS = 0.95
+FACE_RUN = 3           #brow/lip/lid chains r 1-3 bones. 4+ under the head is hair being hair
+
+_HEAD = re.compile(r"(?i)(^|[^a-z])head($|[^a-z])")
+_NOT_FACE = re.compile(r"(?i)hair|ahoge|bang|fringe|braid|tail|(?<![tny])ear|wing|horn|hat|cap|hood|veil|"
+                       r"ribbon|bow|acc|ornament|crown|halo|phys|dyn|skirt|cloth")
 
 
 def _stem(name):
@@ -138,6 +143,62 @@ def _tree(bones):
     return kids, desc
 
 
+def _picks(roots, kids, desc, far, axes_of, wrap=lambda b: b):
+    #-> {bone: chosen child}. dry run of the picker on the rest heads. align_chains' cont is exactly
+    # the head -> chosen head direction so this matches what visit() decides
+    chosen = {}
+    stack = [(r, None) for r in roots]
+    while stack:
+        b, cont = stack.pop()
+        wb = wrap(b)
+        child = _pick(wb, [wrap(c) for c in kids.get(b.name, ())], axes_of(b), desc, cont, far)
+        if child is not None:
+            chosen[b.name] = child.name
+        for c in kids.get(b.name, ()):
+            nxt = None
+            if child is not None and c.name == child.name:
+                nxt = (wrap(c).head - wb.head).normalized()
+            stack.append((c, nxt))
+    return chosen
+
+
+def _face_bones(bones, kids, chosen):
+    #face = under the head, not named like hair/ears/props, n not in a long chain. those get pointed
+    # straight at the front view like every sane face rig, instead of copying whatever sideways axis
+    #the ripper gave the head (toothpick curtain over her eyes, grabe)
+    by_name = {b.name: b for b in bones}
+    heads = [b for b in bones if _HEAD.search(b.name)
+             and not any(_HEAD.search(p.name) for p in _ancestors(b))]
+    picked_by = {c: p for p, c in chosen.items()}
+    run = {}
+    for b in bones:
+        if b.name in run or b.name in picked_by:
+            continue
+        line = [b.name]
+        while line[-1] in chosen:
+            line.append(chosen[line[-1]])
+        for n in line:
+            run[n] = len(line)
+    out = set()
+    for h in heads:
+        stack = list(kids.get(h.name, ()))
+        while stack:
+            b = stack.pop()
+            if _NOT_FACE.search(b.name):
+                continue  #whole hair/ear subtree stays a chain
+            stack.extend(kids.get(b.name, ()))
+            if not _HEAD.search(b.name) and run.get(b.name, 1) <= FACE_RUN and b.name in by_name:
+                out.add(b.name)
+    return out
+
+
+def _ancestors(b):
+    p = b.parent
+    while p is not None:
+        yield p
+        p = p.parent
+
+
 def _owned_points(arm, meshes, owned=0.3):
     #bone name -> Nx3 array of verts (armature space) that bone really owns. used to size leaves
     out = {}
@@ -177,10 +238,10 @@ def _reach(points, head, axis):
     return float(along.max()) if along.size else 0.0
 
 
-def align_chains(arm, meshes=(), compensate=True):
+def align_chains(arm, meshes=(), compensate=True, face_front=True):
     #-> dict w counts. arm must be an armature object linked to the current view layer
     if arm is None or arm.type != "ARMATURE":
-        return {"aligned": 0, "straight": 0, "keys": 0}
+        return {"aligned": 0, "straight": 0, "face": 0, "keys": 0}
     pts = _owned_points(arm, meshes)
     vl = bpy.context.view_layer
     prev_active = vl.objects.active
@@ -193,7 +254,7 @@ def align_chains(arm, meshes=(), compensate=True):
     vl.objects.active = arm
     bpy.ops.object.mode_set(mode="EDIT")
     corr = {}
-    aligned = straight = 0
+    aligned = straight = faced = 0
     try:
         ebs = arm.data.edit_bones
         old = {eb.name: eb.matrix.copy() for eb in ebs}
@@ -217,13 +278,34 @@ def align_chains(arm, meshes=(), compensate=True):
         chosen = {}
         #weapon / prop / fx bones parked across the room. pointing at them = 4m long toothpick
         far = size * FAR_SHARE
+        face = set()
+        if face_front:
+            roots = [eb for eb in ebs if eb.parent is None]
+            face = _face_bones(list(ebs), kids, _picks(roots, kids, desc, far, lambda b: _axes(old[b.name].to_3x3())))
+        #front view looks down world +Y so "facing the camera" is world -Y. arm space bc unity rips
+        # that skipped the origin fix still have the 90 deg X on the object
+        to_arm = arm.matrix_world.to_3x3().inverted_safe()
+        fwd = (to_arm @ Vector((0.0, -1.0, 0.0))).normalized()
+        up = (to_arm @ Vector((0.0, 0.0, 1.0))).normalized()
 
         def visit(eb):
-            nonlocal aligned, straight
+            nonlocal aligned, straight, faced
             par = eb.parent
             r_old = old[eb.name].to_3x3()
             cont = new_dir.get(par.name) if par is not None and chosen.get(par.name) == eb.name else None
             old_z = eb.z_axis.copy()
+            if eb.name in face:
+                r = _reach(pts.get(eb.name), eb.head, fwd)
+                length = min(max(r if r > 0 else size * 0.02, size * 0.005), size * 0.04)
+                local[eb.name] = (r_old.inverted_safe() @ fwd).normalized()
+                eb.tail = eb.head + fwd * length
+                eb.align_roll(up)
+                new_dir[eb.name] = fwd
+                new_len[eb.name] = length
+                faced += 1
+                for c in kids.get(eb.name, ()):
+                    visit(c)
+                return
             child = _pick(eb, kids.get(eb.name, []), _axes(r_old), desc, cont, far)
             if child is not None:
                 off = child.head - eb.head
@@ -275,7 +357,7 @@ def align_chains(arm, meshes=(), compensate=True):
     keys = 0
     if compensate and corr:
         keys = _compensate(arm, corr)
-    return {"aligned": aligned, "straight": straight, "keys": keys}
+    return {"aligned": aligned, "straight": straight, "face": faced, "keys": keys}
 
 
 _HEALTH = {}
@@ -296,21 +378,18 @@ def chain_health(arm):
         vals = sorted(h[i] for h in heads) or [0.0]
         ext.append(vals[min(len(vals) - 1, int(len(vals) * 0.95))] - vals[int(len(vals) * 0.05)])
     far = max(Vector(ext).length, 1e-2) * FAR_SHARE
+    roots = [b for b in data.bones if b.parent is None]
+    chosen = _picks(roots, kids, desc, far, lambda b: _axes(b.matrix_local.to_3x3()), _RestBone)
+    face = _face_bones(list(data.bones), kids, chosen)
     good = total = 0
-    stack = [(b, None) for b in data.bones if b.parent is None]
-    while stack:
-        b, cont = stack.pop()
+    for name, cname in chosen.items():
+        if name in face:
+            continue  #pointing at the camera on purpose, not broken
+        b, c = data.bones[name], data.bones[cname]
+        total += 1
         y = b.tail_local - b.head_local
-        child = _pick(_RestBone(b), [_RestBone(c) for c in kids.get(b.name, ())], _axes(b.matrix_local.to_3x3()), desc, cont, far)
-        if child is not None:
-            total += 1
-            if y.length > 1e-9 and y.normalized().dot((child.head - b.head_local).normalized()) > 0.995:
-                good += 1
-        for c in kids.get(b.name, ()):
-            nxt = None
-            if child is not None and c.name == child.name:
-                nxt = (c.head_local - b.head_local).normalized()
-            stack.append((c, nxt))
+        if y.length > 1e-9 and y.normalized().dot((c.head_local - b.head_local).normalized()) > 0.995:
+            good += 1
     if len(_HEALTH) > 64:
         _HEALTH.clear()
     _HEALTH[key] = (good, total)

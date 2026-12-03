@@ -66,6 +66,7 @@ Add `--profile` for a cProfile breakdown of the HJT FBX+ code, or `--archives-on
 
 ## Tips for large assets
 
+- **Large Scenes** (Auto) splits environments into chunks and keeps them hidden in the viewport until they are built. Set it to *Always* for a big file the detection misses.
 - **Use the C++ importer** (*Advanced Settings › Import Engine › C++ (Fast)*, Blender 4.5+) for big meshes and batches. It is 4–6× faster than the Python importer. It ignores the bone-axis and manual-orientation options, which game assets rarely need.
 - **Install pycryptodomex** if you work with password-protected 7z or AES ZIP archives.
 - **Turn off Analyze on Add** for very large queues if you do not need the preview. Imports work without it.

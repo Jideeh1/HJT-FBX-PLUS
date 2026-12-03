@@ -54,6 +54,10 @@ Downloads from hjtstudio.com come with one JSON per material (`materials/MAT_*.j
 
 On by default (*Armature › Center Origin*). For characters, the armature's rotation and scale are applied (Unity rips usually arrive rotated 90° on X) and the origin is placed on the floor under the hips; every skinned mesh shares that origin. The mesh, poses and animation do not move. Characters whose armature object itself is animated are left alone. The **Center Origin** button in the selected-armature panel does the same for models already in the scene.
 
+### Large scenes
+
+Environments and maps (no rig, and 300+ meshes, 1.5M+ vertices or a 150+ MB file) are imported in chunks: HJT FBX+ splits the FBX in the background, imports one chunk per step, then merges the material copies and parent empties the chunks share, so the result matches a one-piece import. Esc between chunks removes everything imported so far. The scene's collection stays hidden in the viewport until it is fully built, so the GPU is not used during import. Set *Large Scenes* to *Always* or *Never* in *Advanced Settings › Engine & Presets* to override the detection. Skinned and animated files are always imported in one piece.
+
 ### UEModel files
 
 `.uemodel` files (FModel / UEFormat exports) import like FBX: pick one in the file browser, drop it on the 3D View, or pick an archive that contains them. FModel material JSON files next to the model (or in a `Materials` folder) are used to wire textures. When a folder holds several parts of one character (body, face, hair...), the archive picker lists **<folder> (all N parts)** first; it imports every part onto one shared armature. Bone chains on UEModel rigs are always aligned when *Align Bone Chains* is set to *From Profile*, because raw Unreal bone axes point sideways in Blender.
@@ -178,6 +182,12 @@ Import presets are in this section's header (the preset icon). They save every i
 - **Show FBX Structure**: a readable dump of the active model's FBX node tree and summary, for troubleshooting.
 - **History**: previous runs with their reports (the number kept is set in the preferences).
 - **Open Log Folder**: the add-on's log files.
+
+### Addon panel and HJT Studio links
+
+The *Addon* sub-panel (closed by default) shows the installed version and the update check, and links to the HJT Studio Discord, [hjtstudio.com](https://hjtstudio.com/), the GitHub page and [HJT_Shaders](https://github.com/GladiusTyrfing/HJT_Shaders). The Discord button is also in the main panel's header.
+
+At the bottom of the main panel, *More from HJT Studio* links to hjtstudio.com for models and to HJT_Shaders, the sister add-on that applies game-accurate toon shaders to imported models (Blender 5.3+). When HJT_Shaders is installed, the card says so instead.
 
 ## Preferences
 

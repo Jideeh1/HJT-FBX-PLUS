@@ -49,6 +49,8 @@ def run(path, member=None, password=None, keep=False, **over):
     prep = pipeline.prepare_job(None, src, opts, SVC, AVAIL)
     diag = Diagnostics()
     res = pipeline.import_job(bpy.context, prep, opts, diag)
+    while res.pending:
+        res = pipeline.import_job(bpy.context, prep, opts, diag)
     if not res.ok:
         prep.close()
         raise RuntimeError(res.error)

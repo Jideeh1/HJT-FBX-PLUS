@@ -43,15 +43,16 @@ class HJTFBX_OT_align_chains(bpy.types.Operator):
 
     def execute(self, context):
         arms = _target_armatures(context)
-        total_a = total_s = total_k = 0
+        total_a = total_s = total_k = total_f = 0
         for arm in arms:
             meshes = [o for o in context.view_layer.objects if o.type == "MESH" and o.find_armature() == arm]
             r = chains.align_chains(arm, meshes, compensate=self.compensate)
             total_a += r["aligned"]
             total_s += r["straight"]
+            total_f += r["face"]
             total_k += r["keys"]
-        msg = "Aligned %d bone%s on %d armature%s (%d forks/leaves kept straight)" % (
-            total_a, "" if total_a == 1 else "s", len(arms), "" if len(arms) == 1 else "s", total_s)
+        msg = "Aligned %d bone%s on %d armature%s (%d face bones facing front, %d forks/leaves kept straight)" % (
+            total_a, "" if total_a == 1 else "s", len(arms), "" if len(arms) == 1 else "s", total_f, total_s)
         if total_k:
             msg += ", %d keys re-expressed" % total_k
         self.report({"INFO"}, msg)

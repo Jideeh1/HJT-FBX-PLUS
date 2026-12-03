@@ -1,6 +1,20 @@
-# HJT FBX+
+<p align="center">
+  <img src="assets/banner.webp" alt="HJT Studio" width="100%">
+</p>
 
-**Advanced FBX & Game Asset Importer for Blender**, by HJT Studio
+<h1 align="center">HJT FBX+</h1>
+
+<p align="center">
+  <b>Advanced FBX & Game Asset Importer for Blender</b>, by HJT Studio
+</p>
+
+<p align="center">
+  <a href="https://github.com/Jideeh1/HJT-FBX-PLUS/releases/latest"><img src="https://img.shields.io/github/v/release/Jideeh1/HJT-FBX-PLUS?label=release&color=e8384f" alt="Latest release"></a>
+  <a href="https://www.blender.org/download/"><img src="https://img.shields.io/badge/Blender-3.6%20%E2%80%93%205.3%2B-f5792a?logo=blender&logoColor=white" alt="Blender 3.6 to 5.3+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-8a2be2" alt="GPL-3.0"></a>
+  <a href="https://hjtstudio.com/"><img src="https://img.shields.io/badge/hjtstudio.com-Models-e8384f" alt="hjtstudio.com"></a>
+  <a href="https://discord.gg/J4p9EmasYF"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
+</p>
 
 HJT FBX+ imports FBX, UEModel (`.uemodel`) and OBJ files, and ZIP, 7Z and RAR archives full of them, into Blender, with textures found and wired up automatically. It works out each game asset's materials, keeps as much of the FBX data as Blender can hold, and reports exactly what it did, what it guessed and what is missing.
 
@@ -8,10 +22,32 @@ It is a standalone add-on. It drives Blender's own FBX importers and needs no ot
 
 | | |
 |---|---|
-| Blender | 3.6 LTS – 5.2+ (legacy add-on on 3.6–4.1, extension on 4.2+) |
+| Blender | 3.6 LTS – 5.3+ (legacy add-on on 3.6–4.1, extension on 4.2+) |
 | Platforms | Windows, macOS, Linux |
 | License | GPL-3.0-or-later |
-| Version | 1.6.0 |
+| Version | 1.7.0 |
+
+---
+
+## Models and website
+
+<p align="center">
+  <a href="https://hjtstudio.com/"><img src="assets/website.webp" alt="HJT Studio website" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://hjtstudio.com/"><img src="https://img.shields.io/badge/hjtstudio.com-Download%20models-e8384f?style=for-the-badge" alt="hjtstudio.com: download models"></a>
+</p>
+
+Need something to import? **[hjtstudio.com](https://hjtstudio.com/)** has game models for Genshin Impact, Honkai: Star Rail, Honkai Impact 3rd, Zenless Zone Zero, Wuthering Waves, Arknights: Endfield, Punishing: Gray Raven and more. HJT FBX+ is built and tested on them: download a model (ZIP, 7Z or RAR is fine, no need to unpack it) and import it straight away.
+
+The website is also the home of HJT Studio's other projects and news.
+
+## HJT_Shaders
+
+**[HJT_Shaders](https://github.com/GladiusTyrfing/HJT_Shaders)** is HJT FBX+'s sister add-on: game-accurate toon shaders for Blender, rebuilt from the games' own shader code. It imports models with HJT FBX+, then applies the game's look in one click (Zenless Zone Zero available now, more games in development). Needs Blender 5.3+.
+
+[Get HJT_Shaders](https://github.com/GladiusTyrfing/HJT_Shaders/releases/latest) · [Join the HJT Studio Discord](https://discord.gg/J4p9EmasYF)
 
 ---
 
@@ -53,7 +89,7 @@ It is a standalone add-on. It drives Blender's own FBX importers and needs no ot
 
 ## Quick start
 
-1. Download `hjt_fbx_plus-1.6.0.zip` from the [Releases](https://github.com/Jideeh1/HJT-FBX-PLUS/releases) page (do not unzip it).
+1. Download `hjt_fbx_plus-1.7.0.zip` from the [Releases](https://github.com/Jideeh1/HJT-FBX-PLUS/releases) page (do not unzip it).
 2. Blender 4.2+: *Edit › Preferences › Get Extensions › ⌄ › Install from Disk…*  
    Blender 3.6–4.1: *Edit › Preferences › Add-ons › Install…*  
    Pick the ZIP and enable **HJT FBX+**.
@@ -82,7 +118,7 @@ Full instructions: [docs/INSTALL.md](docs/INSTALL.md) · [docs/USAGE.md](docs/US
 
 ## Notes
 
-- HJT FBX+ is an independent project. It is not affiliated with or endorsed by Autodesk, the Blender Foundation, or any game developer or publisher. Game titles are trademarks of their respective owners. The game profiles contain naming rules only. No game data ships with the add-on.
+- HJT FBX+ is made by HJT Studio, together with [HJT_Shaders](https://github.com/GladiusTyrfing/HJT_Shaders) and [hjtstudio.com](https://hjtstudio.com/). It is not affiliated with or endorsed by Autodesk, the Blender Foundation, or any game developer or publisher. Game titles are trademarks of their respective owners. The game profiles contain naming rules only. No game data ships with the add-on.
 - Only import assets you have the right to use.
 
 ## License

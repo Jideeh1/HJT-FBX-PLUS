@@ -413,6 +413,58 @@ def _fix_shape_lengths(doc, result):
         result.fix("trimmed_shape_data")
 
 
+def _promote_uv_channels(doc, result):
+    #some sdk exporters (hoyo rips esp, robin zzz / misty) park UV2/UV3 in LayerElementSpecularUV /
+    # NormalMapUV. blender only reads LayerElementUV so those maps just vanish on import, sayang.
+    # rename em into normal uv layers w the next free TypedIndex
+    for geom in doc.objects_of(b"Geometry", b"Mesh"):
+        node = geom.node
+        uvs = [c for c in node.children if c.name == b"LayerElementUV"]
+        extra = [c for c in node.children
+                 if c.name.startswith(b"LayerElement") and c.name.endswith(b"UV") and c.name != b"LayerElementUV"]
+        if not extra:
+            continue
+        taken = set()
+        for c in uvs:
+            n = c.find(b"Name")
+            if n is not None and n.props:
+                taken.add(n.props[0])
+
+        def label(c):
+            n = c.find(b"Name")
+            return n.props[0] if n is not None and n.props else b""
+
+        extra.sort(key=label)
+        at = node.children.index((uvs or extra)[-1 if uvs else 0])
+        moved = set(map(id, extra))
+        kept = [c for c in node.children if id(c) not in moved]
+        at = kept.index(uvs[-1]) + 1 if uvs else min(at, len(kept))
+        node.children = kept[:at] + extra + kept[at:]
+        remap = {}
+        for i, c in enumerate(extra, start=len(uvs)):
+            kind, old = c.name, c.props[0] if c.props else 0
+            nm = label(c)
+            if not nm or nm in taken:
+                nm = kind[len(b"LayerElement"):] if not nm else nm + b"_" + kind[len(b"LayerElement"):-2]
+                _set_string_child(c, b"Name", nm)
+            taken.add(nm)
+            c.name = b"LayerElementUV"
+            c.props = [i]
+            remap[(kind, old)] = i
+        for layer in node.find_all(b"Layer"):
+            for le in layer.children:
+                if le.name != b"LayerElement":
+                    continue
+                t, ti = le.find(b"Type"), le.find(b"TypedIndex")
+                if t is None or ti is None or not t.props or not ti.props:
+                    continue
+                key = (t.props[0], ti.props[0])
+                if key in remap:
+                    t.props = [b"LayerElementUV"]
+                    ti.props = [remap[key]]
+        result.fix("promoted_uv_channels", len(extra))
+
+
 def _inject_uids(doc, opts, result):
     name = opts.uid_prop.encode("utf-8")
     for obj in doc.objects.values():
@@ -443,6 +495,7 @@ def prepare_document(doc, out_path, options=None):
         _ensure_sections(root, result, version)
         _pad_full_weights(doc, result)
         _fix_shape_lengths(doc, result)
+        _promote_uv_channels(doc, result)
     if opts.split_inbetweens:
         _split_inbetweens(doc, result)
     if opts.texture_paths:
@@ -451,7 +504,8 @@ def prepare_document(doc, out_path, options=None):
         _inject_uids(doc, opts, result)
     if opts.sanitize or opts.strip_user_props:
         _sanitize_tree(root, result, opts.strip_user_props)
-    _binary.write_binary_file(out_path, root, version)
+    if out_path:
+        _binary.write_binary_file(out_path, root, version)
     return result
 
 

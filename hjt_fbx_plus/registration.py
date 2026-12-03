@@ -10,7 +10,7 @@ import bpy
 from bpy.app.handlers import persistent
 
 from . import state
-from .ui import lists, menus, panels, prefs, props, sync
+from .ui import brand, lists, menus, panels, prefs, props, sync
 from .ui import operators
 
 
@@ -25,6 +25,7 @@ def _load_post(_dummy):
 
 
 def register():
+    brand.register()
     for cls in _classes():
         bpy.utils.register_class(cls)
     props.register_props()
@@ -83,3 +84,4 @@ def unregister():
             bpy.utils.unregister_class(cls)
         except RuntimeError:
             pass
+    brand.unregister()

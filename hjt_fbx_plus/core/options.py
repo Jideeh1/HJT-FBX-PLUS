@@ -16,6 +16,12 @@ OPTIONS = {
         ("PYTHON", "Python (Legacy)", "io_scene_fbx: supports bone orientation, manual axes and all classic options"),
         ("CPP", "C++ (Fast)", "Blender 4.5+ C++ importer (ufbx): much faster on big files, fewer options")],
         "description": "Which of Blender's FBX importers does the low-level import"},
+    "environment_mode": {"type": "enum", "default": "AUTO", "label": "Large Scenes", "items": [
+        ("AUTO", "Auto", "Treat rig-less files with 300+ meshes, 1.5M+ vertices or 150+ MB as environments"),
+        ("ON", "Always", "Import every file as an environment"),
+        ("OFF", "Never", "Always import in one piece")],
+        "description": "Environments and maps are imported in chunks (lower memory, Esc works between chunks) and stay hidden "
+                       "in the viewport until they are fully built, so nothing is drawn or compiled on the GPU during import"},
     "material_mode": {"type": "enum", "default": "PROFILE", "label": "Materials", "items": [
         ("PROFILE", "From Profile", "Use the material template set by the game profile"),
         ("PBR", "PBR (Principled)", "Rebuild materials with Principled BSDF and all found textures"),

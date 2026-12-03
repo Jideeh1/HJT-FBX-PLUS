@@ -196,6 +196,33 @@ class FbxTests(unittest.TestCase):
         self.assertEqual(p70.children[1].props[4], 1)
         self.assertEqual(p70.children[2].types, b"SSSSF")
 
+    def test_texture_uv_channels_promoted(self):
+        #robin zzz / misty keep UV2 n UV3 in SpecularUV / NormalMapUV, blender drops those
+        root = binary.read_binary(data=tiny_fbx()).root
+        geom = root.find(b"Objects").children[0]
+
+        def uv(kind, name):
+            return FbxNode(kind, [0], b"I", [FbxNode(b"Name", [name], b"S"),
+                                            FbxNode(b"MappingInformationType", [b"ByPolygonVertex"], b"S"),
+                                            FbxNode(b"ReferenceInformationType", [b"Direct"], b"S"),
+                                            FbxNode(b"UV", [FbxArray.from_values("d", [0.0] * 8)], b"d")])
+
+        def le(kind):
+            return FbxNode(b"LayerElement", [], b"", [FbxNode(b"Type", [kind], b"S"), FbxNode(b"TypedIndex", [0], b"I")])
+
+        kinds = (b"LayerElementUV", b"LayerElementSpecularUV", b"LayerElementNormalMapUV")
+        geom.children += [uv(kinds[0], b"UV0"), uv(kinds[1], b"UV3"), uv(kinds[2], b"UV2"),
+                          FbxNode(b"Layer", [0], b"I", [le(k) for k in kinds])]
+        doc = FbxDocument(root, 7400, "binary")
+        res = prepare.PrepareResult("x")
+        prepare._promote_uv_channels(doc, res)
+        got = [(c.props[0], c.find(b"Name").props[0]) for c in geom.children if c.name.startswith(b"LayerElement")]
+        self.assertEqual(got, [(0, b"UV0"), (1, b"UV2"), (2, b"UV3")])
+        self.assertTrue(all(c.name == b"LayerElementUV" for c in geom.children if c.name.startswith(b"LayerElement")))
+        refs = [(e.find(b"Type").props[0], e.find(b"TypedIndex").props[0]) for e in geom.find(b"Layer").children]
+        self.assertEqual(refs, [(b"LayerElementUV", 0), (b"LayerElementUV", 2), (b"LayerElementUV", 1)])
+        self.assertEqual(res.fixes["promoted_uv_channels"], 2)
+
     def test_name_class_split(self):
         self.assertEqual(name_class_split(b"Cube\x00\x01Model"), (b"Cube", b"Model"))
         self.assertEqual(name_class_split(b"Model::Cube"), (b"Cube", b"Model"))

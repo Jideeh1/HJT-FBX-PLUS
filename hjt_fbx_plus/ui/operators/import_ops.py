@@ -565,6 +565,8 @@ class HJTFBX_OT_run(bpy.types.Operator):
     def _stage_frac(self):
         if self.stage == "PREPARING" and self.task is not None:
             return 0.5 * self.task.progress
+        if self.stage == "IMPORT" and self.res is not None and self.res.chunk[1]:
+            return 0.5 + 0.3 * self.res.chunk[0] / self.res.chunk[1]
         return {"IMPORT": 0.55, "FINISH": 0.8}.get(self.stage, 0.0)
 
     #modal
@@ -650,7 +652,16 @@ class HJTFBX_OT_run(bpy.types.Operator):
             self._status(context, "Importing %s" % self.current.label)
             return {"RUNNING_MODAL"}
         if self.stage == "IMPORT":
+            if self.cancelled and self.prep.chunk_state:
+                pipeline.abort_import(context, self.prep)
+                self._fail_current("Cancelled")
+                self.stage = "NEXT"
+                return {"RUNNING_MODAL"}
             self.res = pipeline.import_job(context, self.prep, self.opts, self.diag)
+            if self.res.pending:
+                i, n = self.res.chunk
+                self._status(context, "Importing %s: chunk %d of %d" % (self.current.label, i + 1, n))
+                return {"RUNNING_MODAL"}
             if not self.res.ok:
                 self._fail_current(self.res.error)
                 self.stage = "NEXT"
@@ -709,6 +720,7 @@ class HJTFBX_OT_run(bpy.types.Operator):
 
     def _cleanup_model(self):
         if self.prep is not None:
+            pipeline.reveal(bpy.context, self.prep)  #a crashed finish shouldnt leave the scene hidden forever
             self.prep.close()
             #the prepared fbx copy can be huge, drop it right away
             if self.prep.prepared_path and self.prep.prepared_path != self.prep.local_fbx:

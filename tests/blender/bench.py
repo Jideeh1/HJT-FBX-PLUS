@@ -81,6 +81,8 @@ def hjt(path, member=None, password=None, keep=False, **over):
     t1 = time.perf_counter()
     diag = Diagnostics()
     res = pipeline.import_job(bpy.context, prep, opts, diag)
+    while res.pending:
+        res = pipeline.import_job(bpy.context, prep, opts, diag)
     t2 = time.perf_counter()
     if not res.ok:
         prep.close()
