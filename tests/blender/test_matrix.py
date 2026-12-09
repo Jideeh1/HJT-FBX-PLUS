@@ -290,6 +290,46 @@ def test_archives(eng):
         SVC.forget_archive(p)
 
 
+def test_hidden_center():
+    #fbx Visibility 0 -> Disable in Viewports -> depsgraph skips it n matrix_world stays identity.
+    # center origin used to bake that stale matrix, mavuika's HairVat ended up lying on the floor
+    print("-- hidden mesh + center origin")
+    from mathutils import Matrix
+    from hjt_fbx_plus.blender import origin
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    coll = bpy.context.collection
+    ad = bpy.data.armatures.new("Rig")
+    arm = bpy.data.objects.new("Rig", ad)
+    coll.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = ad.edit_bones.new("Root")
+    eb.head, eb.tail = (0, 0, 0), (0, 0.2, 0)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    arm.matrix_basis = Matrix.Rotation(math.radians(90), 4, "X")  #y-up rip, importer turns the rig
+    bpy.context.view_layer.update()
+    out = {}
+    for hide in (False, True):
+        me = bpy.data.meshes.new("Hair%d" % hide)
+        me.from_pydata([(0, 0, 0), (0, 1.8, 0), (0.2, 1.8, 0)], [], [(0, 1, 2)])  #stored y-up, 1.8 tall
+        ob = bpy.data.objects.new(me.name, me)
+        coll.objects.link(ob)
+        ob.hide_viewport = hide  #before any update, exactly like the importer leaves it
+        ob.parent = arm
+        md = ob.modifiers.new("Armature", "ARMATURE")
+        md.object = arm
+        ob.vertex_groups.new(name="Root").add([0, 1, 2], 1.0, "REPLACE")
+        out[hide] = ob
+    bpy.context.view_layer.update()  #visible one gets a real matrix_world, the disabled one doesnt
+    origin.center_character(arm)
+    for ob in out.values():
+        ob.hide_viewport = False
+    bpy.context.view_layer.update()
+    tops = {h: max((ob.matrix_world @ v.co).z for v in ob.data.vertices) for h, ob in out.items()}
+    check(abs(tops[False] - 1.8) < 1e-4, "hidden mesh: visible one stands 1.8 tall (%.3f)" % tops[False])
+    check(abs(tops[True] - tops[False]) < 1e-4, "hidden mesh: disabled one stands too, not lying down (%.3f)" % tops[True])
+
+
 def main():
     print("== HJT FBX+ import matrix on Blender %s, engines %s" % (bpy.app.version_string, ENGS))
     t = time.time()
@@ -304,6 +344,7 @@ def main():
         test_inbetween(eng)
         test_embedded(eng)
         test_archives(eng)
+    test_hidden_center()
     SVC.close()
     CACHE.cleanup_session()
     print("== %s (%d failures) in %.1fs" % ("PASS" if not FAILS else "FAIL", len(FAILS), time.time() - t))

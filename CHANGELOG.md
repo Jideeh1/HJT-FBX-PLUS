@@ -2,6 +2,11 @@
 
 All notable changes to HJT FBX+ are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [1.7.1] - 2026-12-09
+
+### Fixed
+- Meshes that are hidden in the FBX (`Visibility` 0, imported with *Disable in Viewports*) no longer end up lying on the floor after *Center Origin*. Seen on Genshin Impact's Mavuika, whose `HairVat`, `HairEffect_Vat`, `HairEffectMesh`, `EffectMesh` and `EyeStar` lay down while the rest of her stood up. Blender never updates the position of a mesh that is disabled in viewports, so HJT FBX+ now works out where each mesh sits from its parents instead. The meshes stay hidden as the FBX asks.
+
 ## [1.7.0] - 2026-11-27
 
 ### Added

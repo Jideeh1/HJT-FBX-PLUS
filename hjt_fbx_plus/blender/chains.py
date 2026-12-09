@@ -29,6 +29,8 @@ import re
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+from . import origin as _origin
+
 try:
     import numpy as np
 except Exception:  # pragma: no cover
@@ -216,7 +218,7 @@ def _owned_points(arm, meshes, owned=0.3):
         co = np.empty(len(me.vertices) * 3, dtype=np.float64)
         me.vertices.foreach_get("co", co)
         co = co.reshape(-1, 3)
-        m = to_arm @ np.array(ob.matrix_world)
+        m = to_arm @ np.array(_origin._world(ob))
         co = co @ m[:3, :3].T + m[:3, 3]
         buckets = {}
         for v in me.vertices:

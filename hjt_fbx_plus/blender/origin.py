@@ -22,6 +22,17 @@ _LOC_PATH = re.compile(r'^pose\.bones\["(?:[^"\\]|\\.)*"\]\.location$')
 EPS = 1e-4
 
 
+def _world(ob):
+    #matrix_world straight from the parent chain. objects w Disable in Viewports (fbx Visibility 0,
+    # mavuika's HairVat etc) get skipped by the depsgraph so their matrix_world stays identity
+    # n they got baked lying down. bone parents still need the depsgraph, use what it has
+    if ob.parent is None:
+        return ob.matrix_basis.copy()
+    if ob.parent_type not in ("OBJECT", "ARMATURE"):
+        return ob.matrix_world.copy()
+    return _world(ob.parent) @ ob.matrix_parent_inverse @ ob.matrix_basis
+
+
 def _children(arm):
     return [o for o in bpy.data.objects if o.parent == arm]
 
@@ -37,7 +48,7 @@ def _floor_point(arm, meshes):
     #floor right under the hips. bbox centre is fooled by capes, tails n big skirts (pgr laiya: 12 cm off)
     pts = []
     for ob in meshes:
-        mw = ob.matrix_world
+        mw = _world(ob)
         pts += [mw @ Vector(c) for c in ob.bound_box]
     if not pts:
         return None
@@ -78,7 +89,7 @@ def needs_fix(arm, meshes=None):
     if target is not None and (target - loc).length > 0.01:
         return True, "origin"
     for ob in meshes:
-        if (ob.matrix_world.translation - loc).length > 0.01:
+        if (_world(ob).translation - loc).length > 0.01:
             return True, "mesh origin"
     return False, ""
 
@@ -129,7 +140,7 @@ def center_character(arm, diag=None, model=""):
         return None
     target = _floor_point(arm, meshes) or old.translation.copy()
     new = Matrix.Translation(target)
-    keep = {o: o.matrix_world.copy() for o in kids}
+    keep = {o: _world(o) for o in kids}
     #old armature space -> new armature space. bones keep their world rest, so poses dont budge
     arm.data.transform(new.inverted() @ old)
     arm.matrix_world = new

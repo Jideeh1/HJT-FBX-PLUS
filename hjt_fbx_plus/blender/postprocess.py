@@ -20,6 +20,7 @@ try:
 except Exception:  # pragma: no cover
     np = None
 
+from . import origin
 from ..fbx.elements import FbxArray
 from ..fbx.prepare import uid_key
 
@@ -263,7 +264,7 @@ def verify_skinning(doc, mapping, diag, model):
                     md.use_vertex_groups = True
                     fixed = True
                 if ob.parent is None:
-                    mw = ob.matrix_world.copy()
+                    mw = origin._world(ob)
                     ob.parent = arm
                     ob.matrix_world = mw
                 if vg_hits == 0:
@@ -325,7 +326,7 @@ def fit_bone_lengths(arm, meshes, aligned=0.9998, owned=0.3, stub=0.25):
         co = np.empty(len(me.vertices) * 3, dtype=np.float64)
         me.vertices.foreach_get("co", co)
         co = co.reshape(-1, 3)
-        m = to_arm @ np.array(ob.matrix_world)
+        m = to_arm @ np.array(origin._world(ob))
         co = co @ m[:3, :3].T + m[:3, 3]
         for v in me.vertices:
             for g in v.groups:

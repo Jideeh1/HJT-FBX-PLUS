@@ -25,7 +25,7 @@ It is a standalone add-on. It drives Blender's own FBX importers and needs no ot
 | Blender | 3.6 LTS – 5.3+ (legacy add-on on 3.6–4.1, extension on 4.2+) |
 | Platforms | Windows, macOS, Linux |
 | License | GPL-3.0-or-later |
-| Version | 1.7.0 |
+| Version | 1.7.1 |
 
 ---
 
@@ -89,7 +89,7 @@ The website is also the home of HJT Studio's other projects and news.
 
 ## Quick start
 
-1. Download `hjt_fbx_plus-1.7.0.zip` from the [Releases](https://github.com/Jideeh1/HJT-FBX-PLUS/releases) page (do not unzip it).
+1. Download `hjt_fbx_plus-1.7.1.zip` from the [Releases](https://github.com/Jideeh1/HJT-FBX-PLUS/releases) page (do not unzip it).
 2. Blender 4.2+: *Edit › Preferences › Get Extensions › ⌄ › Install from Disk…*  
    Blender 3.6–4.1: *Edit › Preferences › Add-ons › Install…*  
    Pick the ZIP and enable **HJT FBX+**.
