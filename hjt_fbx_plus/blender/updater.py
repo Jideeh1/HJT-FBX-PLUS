@@ -119,9 +119,10 @@ def load_last_check():
         with open(_state_file(), "r", encoding="utf-8") as fh:
             d = json.load(fh)
         STATUS.checked_at = float(d.get("checked_at", 0.0))
-        if d.get("latest") and parse_version(d["latest"]) > parse_version(current_version()):
-            STATUS.set(state="AVAILABLE", latest=d["latest"], tag=d.get("tag", ""), notes=d.get("notes", ""),
-                       asset_url=d.get("asset_url", ""), asset_name=d.get("asset_name", ""),
+        if d.get("latest"):
+            newer = parse_version(d["latest"]) > parse_version(current_version())
+            STATUS.set(state="AVAILABLE" if newer else STATUS.state, latest=d["latest"], tag=d.get("tag", ""),
+                       notes=d.get("notes", ""), asset_url=d.get("asset_url", ""), asset_name=d.get("asset_name", ""),
                        asset_size=int(d.get("asset_size", 0)), published=d.get("published", ""))
     except (OSError, ValueError, TypeError):
         pass
@@ -260,6 +261,9 @@ def install(zip_path):
     pkg = state.PACKAGE
     if not zip_path or not os.path.isfile(zip_path):
         raise RuntimeError("update zip is missing, download it again")
+    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+    if os.path.isdir(os.path.join(here, ".git")):
+        raise RuntimeError("this copy is a git checkout: update it with git, not the updater")
     if pkg.startswith("bl_ext."):
         repo = pkg.split(".")[1]
         res = bpy.ops.extensions.package_install_files(filepath=zip_path, repo=repo, enable_on_install=True, overwrite=True)

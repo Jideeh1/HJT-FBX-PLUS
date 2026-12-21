@@ -13,7 +13,6 @@ import bpy
 WEBSITE = "https://hjtstudio.com/"
 DISCORD = "https://discord.gg/J4p9EmasYF"
 SHADERS_PAGE = "https://github.com/GladiusTyrfing/HJT_Shaders"
-SHADERS_LATEST = SHADERS_PAGE + "/releases/latest"
 SHADERS_MIN_BLENDER = (5, 3, 0)
 
 _DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "icons")
@@ -48,30 +47,6 @@ def shaders_installed():
         return True
     except Exception:  # noqa: BLE001
         return False
-
-
-def draw_promo(layout):
-    #lil "more from hjt studio" card at the bottom of the main panel
-    box = layout.box()
-    col = box.column(align=True)
-    col.label(text="More from HJT Studio", icon="FUND")
-    r = col.row(align=True)
-    r.scale_y = 1.2
-    r.operator("wm.url_open", text="Models: hjtstudio.com", icon="URL").url = WEBSITE
-    if shaders_installed():
-        sub = col.row()
-        sub.active = False
-        sub.label(text="HJT_Shaders installed, see its sidebar tab", icon="CHECKMARK")
-        return
-    r = col.row(align=True)
-    r.scale_y = 1.2
-    r.operator("wm.url_open", text="Get HJT_Shaders", icon="SHADING_RENDERED").url = SHADERS_LATEST
-    sub = col.column(align=True)
-    sub.scale_y = 0.75
-    sub.active = False
-    sub.label(text="Game-accurate toon shaders")
-    if bpy.app.version < SHADERS_MIN_BLENDER:
-        sub.label(text="Needs Blender %d.%d+" % SHADERS_MIN_BLENDER[:2])
 
 
 def draw_links(layout):

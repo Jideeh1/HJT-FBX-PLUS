@@ -3,7 +3,7 @@
 HJT FBX+ lives in two places:
 
 - **File › Import › HJT FBX+ (.fbx, .zip, .7z, .rar)**: pick one or more FBX files and/or archives.
-- **3D View › Sidebar (`N`) › HJT FBX+**: the queue, preview, settings and tools, in six sections.
+- **3D View › Sidebar (`N`) › HJT_Studios**: the main panel, in three numbered steps (**1 Game**, **2 Options**, **3 Import**), with every other import setting folded inside **All import options**, plus the tool sub-panels. With HJT_Shaders installed, press **HJT_Import** at the top of the tab to see it.
 
 On Blender 4.1 and newer you can also **drag and drop** `.fbx`, `.zip`, `.7z` and `.rar` files onto the 3D View.
 
@@ -185,9 +185,9 @@ Import presets are in this section's header (the preset icon). They save every i
 
 ### Addon panel and HJT Studio links
 
-The *Addon* sub-panel (closed by default) shows the installed version and the update check, and links to the HJT Studio Discord, [hjtstudio.com](https://hjtstudio.com/), the GitHub page and [HJT_Shaders](https://github.com/GladiusTyrfing/HJT_Shaders). The Discord button is also in the main panel's header.
+The *Addon* sub-panel (closed by default) shows the installed version and the update check, and links to the HJT Studio Discord, [hjtstudio.com](https://hjtstudio.com/), the GitHub page and [HJT_Shaders](https://github.com/GladiusTyrfing/HJT_Shaders). The Discord button is also in the HJT Studio panel at the top of the tab.
 
-At the bottom of the main panel, *More from HJT Studio* links to hjtstudio.com for models and to HJT_Shaders, the sister add-on that applies game-accurate toon shaders to imported models (Blender 5.3+). When HJT_Shaders is installed, the card says so instead.
+The *HJT Studio* panel at the top of the HJT_Studios tab has the HJT logo, the **Discord**, **GitHub** and **What's New** buttons (GitHub and What's New follow the open sub tab), and the **HJT_Shaders** / **HJT_Import** buttons. HJT_Shaders is the sister add-on that applies game-accurate toon shaders to imported models (Blender 5.3+). When it is not installed, the **HJT_Shaders** sub tab has an **Install HJT Shaders** button that downloads the latest release from GitHub and installs it; when it is installed but turned off, the button turns it on.
 
 ## Preferences
 

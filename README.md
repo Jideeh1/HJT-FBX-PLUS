@@ -94,7 +94,7 @@ The website is also the home of HJT Studio's other projects and news.
    Blender 3.6–4.1: *Edit › Preferences › Add-ons › Install…*  
    Pick the ZIP and enable **HJT FBX+**.
 3. *File › Import › HJT FBX+ (.fbx, .uemodel, .obj, .zip, .7z, .rar)*, or drag a file into the 3D View (4.1+).
-4. Review the models in the **HJT FBX+** sidebar tab (press `N` in the 3D View), then press **Import Selected**.
+4. Review the models in the **HJT_Studios** sidebar tab (press `N` in the 3D View; with HJT_Shaders installed, pick **HJT_Import** at the top), then press **Import Selected**.
 
 Full instructions: [docs/INSTALL.md](docs/INSTALL.md) · [docs/USAGE.md](docs/USAGE.md)
 

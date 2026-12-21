@@ -65,26 +65,64 @@ class HJTFBX_OT_update_notes(bpy.types.Operator):
         return context.window_manager.invoke_popup(self, width=420)
 
     def draw(self, context):
+        _draw_notes(self.layout.column(align=True))
+
+    def execute(self, context):
+        return {"FINISHED"}
+
+
+class HJTFBX_OT_whats_new(bpy.types.Operator):
+    bl_idname = "hjt_fbx_plus.whats_new"
+    bl_label = "What's New"
+    bl_description = "Show the bug fixes and new features of the latest HJT FBX+ release"
+
+    def invoke(self, context, event):
         st = updater.STATUS
+        if not st.notes and st.state != "CHECKING" and updater.online_allowed():
+            p = _prefs()
+            updater.check(prerelease=bool(getattr(p, "update_prerelease", False)))
+        return context.window_manager.invoke_popup(self, width=420)
+
+    def draw(self, context):
         col = self.layout.column(align=True)
-        col.label(text="HJT FBX+ %s%s" % (st.latest, ("  (%s)" % st.published) if st.published else ""), icon="PACKAGE")
-        col.separator(type="LINE") if _sep_line() else col.separator()
-        lines = [ln.strip() for ln in (st.notes or "No notes for this release.").splitlines()]
-        shown = 0
-        for ln in lines:
-            if not ln:
-                continue
-            for part in _wrap(ln.lstrip("#*- ").strip(), 64):
+        st = updater.STATUS
+        if st.notes:
+            _draw_notes(col)
+            return
+        col.label(text="HJT FBX+: what's new", icon="INFO")
+        col.separator()
+        if st.state == "CHECKING":
+            col.label(text="Getting the release notes from GitHub...", icon="SORTTIME")
+        elif st.state == "ERROR" and st.error:
+            for part in _wrap(st.error, 64):
                 col.label(text=part)
-                shown += 1
-            if shown > 28:
-                col.label(text="...")
-                break
+        else:
+            col.label(text="The release notes come from GitHub.")
+            col.operator("hjt_fbx_plus.update_check", text="Get them now", icon="FILE_REFRESH")
         col.separator()
         col.operator("wm.url_open", text="Open on GitHub", icon="URL").url = updater.PAGE
 
     def execute(self, context):
         return {"FINISHED"}
+
+
+def _draw_notes(col):
+    st = updater.STATUS
+    col.label(text="HJT FBX+ %s%s" % (st.latest, ("  (%s)" % st.published) if st.published else ""), icon="PACKAGE")
+    col.separator(type="LINE") if _sep_line() else col.separator()
+    lines = [ln.strip() for ln in (st.notes or "No notes for this release.").splitlines()]
+    shown = 0
+    for ln in lines:
+        if not ln:
+            continue
+        for part in _wrap(ln.lstrip("#*- ").strip(), 64):
+            col.label(text=part)
+            shown += 1
+        if shown > 28:
+            col.label(text="...")
+            break
+    col.separator()
+    col.operator("wm.url_open", text="Open on GitHub", icon="URL").url = updater.PAGE
 
 
 def _sep_line():
@@ -107,4 +145,4 @@ def _wrap(text, width):
     return out or [""]
 
 
-CLASSES = (HJTFBX_OT_update_check, HJTFBX_OT_update_install, HJTFBX_OT_update_notes)
+CLASSES = (HJTFBX_OT_update_check, HJTFBX_OT_update_install, HJTFBX_OT_update_notes, HJTFBX_OT_whats_new)

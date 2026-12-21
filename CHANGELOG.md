@@ -2,6 +2,20 @@
 
 All notable changes to HJT FBX+ are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- The **HJT_Studios** tab always starts with the **HJT Studio** panel (logo, Discord, GitHub and What's New) and the **HJT_Shaders** / **HJT_Import** buttons, also when HJT FBX+ is installed on its own. Its **GitHub** button opens the HJT FBX+ page on **HJT_Import** and the HJT_Shaders page on **HJT_Shaders**. Its **What's New** button shows the HJT FBX+ release notes on **HJT_Import** (fetched from GitHub when they are not there yet).
+- When HJT_Shaders is not installed, the **HJT_Shaders** sub tab has an **Install HJT Shaders** button that downloads the latest release from GitHub and installs it (Blender 5.3 or newer, online access on). When it is installed but turned off, the button turns it on instead.
+
+### Changed
+- HJT FBX+ now lives in the **HJT_Studios** sidebar tab. With HJT_Shaders installed, the tab has two buttons at the top, **HJT_Shaders** and **HJT_Import**, and HJT FBX+ shows under **HJT_Import**. On its own it shows in HJT_Studios as before.
+- The main panel is laid out in three numbered steps: **1 Game** (the game profile), **2 Options** (Bones and Materials, with every other import setting folded inside **All import options**) and **3 Import** (the import buttons and the last result). The "More from HJT Studio" box at the bottom is gone: its links are in the HJT Studio panel at the top of the tab. The Discord button and the version number in the HJT FBX+ panel header are gone for the same reason: the version now shows under the logo while **HJT_Import** is open. The header still shows a new update or "restart" when there is one.
+
+### Fixed
+- The updater no longer installs over a copy that is a git checkout (a developer copy); update those with git.
+- The release notes of the last update check are kept after a restart, also when there is no newer version, so What's New can show them without asking GitHub again.
+
 ## [1.7.1] - 2026-12-09
 
 ### Fixed

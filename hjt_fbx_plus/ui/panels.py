@@ -2,7 +2,7 @@
 # HJT FBX+ - Advanced FBX & Game Asset Importer
 # Copyright (C) 2026 HJT Studio
 
-#3d view sidebar, tab "HJT FBX+". laid out like HJT_Shaders (same studio, same family):
+#3d view sidebar, tab "HJT_Studios" (the HJT_Import sub tab when HJT_Shaders is installed). laid out like HJT_Shaders:
 #  HJT FBX+    big import button (fbx or 1 model from a zip/7z/rar), live progress, update banner, options
 #    Selected    changes w whatever u clicked: armature -> chain health + fix, mesh -> material tools
 #    Game profiles / Import diagnostics / Addon (updates + links), all tucked under the main panel
@@ -21,7 +21,8 @@ from ..blender.materials import META_PROP
 from . import brand
 from . import prefs as prefs_mod
 
-CATEGORY = "HJT FBX+"
+CATEGORY = "HJT_Studios"
+STUDIO_TAB = "hjt_studio_tab"
 _HAS_SEP_TYPE = False
 try:
     _HAS_SEP_TYPE = "type" in bpy.types.UILayout.bl_rna.functions["separator"].parameters
@@ -36,6 +37,8 @@ class _Base:
 
     @classmethod
     def poll(cls, context):
+        if getattr(context.window_manager, STUDIO_TAB, "IMPORT") != "IMPORT":
+            return False
         return state.get() is not None and hasattr(context.window_manager, "hjt_fbx_plus")
 
 
@@ -135,7 +138,7 @@ def _profile_wants(context, key):
 
 class HJTFBX_PT_main(_Base, bpy.types.Panel):
     bl_label = "HJT FBX+"
-    bl_order = 0
+    bl_order = 1
 
     def draw_header(self, context):
         self.layout.label(text="", icon="OUTLINER_OB_ARMATURE")
@@ -149,9 +152,6 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
         elif st.state == "INSTALLED":
             row.alert = True
             row.label(text="restart", icon="FILE_REFRESH")
-        else:
-            row.label(text=state.addon_version())
-        brand.discord_button(row, emboss=False)
 
     def draw(self, context):
         layout = self.layout
@@ -162,6 +162,28 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
         if updater.STATUS.state in ("AVAILABLE", "READY", "DOWNLOADING", "INSTALLED"):
             prefs_mod.draw_update_block(layout, updater)
 
+        _step(layout, 1, "Game")
+        col = layout.column(align=True)
+        col.prop(s, "profile", text="", icon="PRESET")
+        p = _active_profile(context)
+        if p is not None and p.description:
+            sub = col.column(align=True)
+            sub.scale_y = 0.75
+            sub.active = False
+            for line in _wrap_for(context, p.description)[:2]:
+                sub.label(text=line)
+        _line(layout)
+
+        _step(layout, 2, "Options")
+        c = _split(layout)
+        c.prop(s, "align_chains", text="Bones", icon="BONE_DATA")
+        c.prop(s, "material_mode", text="Materials", icon="MATERIAL")
+        body, _ = _section(layout, "all_opts", "All import options", "PREFERENCES")
+        if body:
+            self._options(context, body.box().column(), s)
+        _line(layout)
+
+        _step(layout, 3, "Import")
         if wm.running:
             box = layout.box()
             compat.draw_progress(box, wm.progress, wm.status_text or "Importing...")
@@ -175,30 +197,9 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
             r.operator("hjt_fbx_plus.import_files", text="Import FBX/UEMODEL", icon="IMPORT")
             col.operator("hjt_fbx_plus.import_folder", text="Import Folder", icon="FILE_FOLDER")
             if wm.status_text:
-                #archive still being read in the background
                 compat.draw_progress(col, 0.5, wm.status_text, ring=True)
-
-        col = layout.column(align=True)
-        col.prop(s, "profile", text="", icon="PRESET")
-        p = _active_profile(context)
-        if p is not None and p.description:
-            sub = col.column(align=True)
-            sub.scale_y = 0.75
-            sub.active = False
-            for line in _wrap_for(context, p.description)[:2]:
-                sub.label(text=line)
-
-        #quick strip, the 2 things u actually change per model
-        g = layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
-        g.prop(s, "align_chains", text="", icon="BONE_DATA")
-        g.prop(s, "material_mode", text="", icon="MATERIAL")
-
         if wm.last_summary and not wm.running:
             _draw_last_result(layout, st, wm)
-
-        _line(layout)
-        self._options(context, layout, s)
-        brand.draw_promo(layout)
 
     def _options(self, context, layout, s):
         body, _ = _section(layout, "mats", "Materials & textures", "MATERIAL", chip=_enum_name(s, "material_mode"))
@@ -310,6 +311,11 @@ class HJTFBX_PT_main(_Base, bpy.types.Panel):
                 w = c.row()
                 w.alert = True
                 w.label(text="C++ importer needs Blender 4.5+", icon="ERROR")
+
+
+def _step(layout, n, title):
+    r = layout.row()
+    r.label(text="%d  %s" % (n, title))
 
 
 def _draw_last_result(layout, st, wm):
