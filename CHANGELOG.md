@@ -13,6 +13,7 @@ All notable changes to HJT FBX+ are documented here. The project follows [Semant
 - The main panel is laid out in three numbered steps: **1 Game** (the game profile), **2 Options** (Bones and Materials, with every other import setting folded inside **All import options**) and **3 Import** (the import buttons and the last result). The "More from HJT Studio" box at the bottom is gone: its links are in the HJT Studio panel at the top of the tab. The Discord button and the version number in the HJT FBX+ panel header are gone for the same reason: the version now shows under the logo while **HJT_Import** is open. The header still shows a new update or "restart" when there is one.
 
 ### Fixed
+- Meshes that a profile hides (Zenless Zone Zero's hair shadow and outline meshes, lower LODs, collision meshes set to *Hide*) now stay hidden when their collection is switched off and on in the outliner. They were hidden with the eye icon only, which Blender resets when a collection is turned back on, so the hair shadow mesh showed over the hair in the viewport. They are now also disabled in viewports.
 - The updater no longer installs over a copy that is a git checkout (a developer copy); update those with git.
 - The release notes of the last update check are kept after a restart, also when there is no newer version, so What's New can show them without asking GitHub again.
 

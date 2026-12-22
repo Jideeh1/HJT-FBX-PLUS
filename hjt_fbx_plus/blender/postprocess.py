@@ -201,10 +201,11 @@ def categorize(doc, mapping, profile, opts, diag, model, sub_collection):
 
 def _hide(ob):
     ob.hide_render = True
+    ob.hide_viewport = True
     try:
         ob.hide_set(True)
     except RuntimeError:
-        ob.hide_viewport = True
+        pass
 
 
 def _apply_action(ob, action):
